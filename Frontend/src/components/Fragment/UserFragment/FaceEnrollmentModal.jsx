@@ -3,7 +3,7 @@ import * as faceapi from "@vladmandic/face-api";
 import { Camera, CheckCircle, AlertCircle, RefreshCw, X } from "lucide-react";
 import Swal from "sweetalert2";
 
-const FaceEnrollmentModal = ({ isOpen, onClose, onSuccess }) => {
+const FaceEnrollmentModal = ({ isOpen = true, onClose, onSuccess, captureOnly = false, onCapture, inline = false }) => {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const [modelLoading, setModelLoading] = useState(true);
@@ -255,6 +255,15 @@ const FaceEnrollmentModal = ({ isOpen, onClose, onSuccess }) => {
 
     try {
       setIsSaving(true);
+
+      if (captureOnly) {
+        if (onCapture) {
+          onCapture({ descriptor: capturedDescriptor, snapshot: previewSnapshot });
+        }
+        if (!inline) handleClose();
+        return;
+      }
+
       const token = localStorage.getItem("token");
       const response = await fetch("http://localhost:3000/api/user/face-register", {
         method: "POST",
@@ -307,8 +316,8 @@ const FaceEnrollmentModal = ({ isOpen, onClose, onSuccess }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col">
+    <div className={inline ? "w-full" : "fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"}>
+      <div className={inline ? "w-full" : "bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col"}>
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <div>
@@ -321,7 +330,7 @@ const FaceEnrollmentModal = ({ isOpen, onClose, onSuccess }) => {
           </div>
           <button
             onClick={handleClose}
-            className="p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition"
+            className={`p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition ${inline ? "hidden" : ""}`}
           >
             <X size={20} />
           </button>
@@ -406,7 +415,7 @@ const FaceEnrollmentModal = ({ isOpen, onClose, onSuccess }) => {
           <button
             type="button"
             onClick={handleClose}
-            className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-800 transition"
+            className={`px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-800 transition ${inline ? "hidden" : ""}`}
           >
             Batal
           </button>
@@ -433,7 +442,7 @@ const FaceEnrollmentModal = ({ isOpen, onClose, onSuccess }) => {
                   </>
                 ) : (
                   <>
-                    <CheckCircle size={16} /> Simpan Wajah
+                    <CheckCircle size={16} /> {captureOnly ? "Gunakan Wajah Ini" : "Simpan Wajah"}
                   </>
                 )}
               </button>

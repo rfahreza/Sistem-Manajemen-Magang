@@ -7,6 +7,7 @@ import ReactDatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import axios from "axios";
 import { institutionHandlers } from '../../../../Backend/utils/formHandler';
+import FaceEnrollmentModal from "./UserFragment/FaceEnrollmentModal";
 
 const CustomDateInput = React.forwardRef(({ value, onClick, placeholder }, ref) => (
   <div className="relative w-full">
@@ -37,6 +38,8 @@ function FormRegister() {
   const [existingInstitutions, setExistingInstitutions] = useState([]);
   const [showNewInstitutionInput, setShowNewInstitutionInput] = useState(false);
   const [newInstitution, setNewInstitution] = useState('');
+  const [faceDescriptor, setFaceDescriptor] = useState(null);
+  const [step, setStep] = useState(1);
 
   const [errors, setErrors] = useState({
     nim: "",
@@ -236,19 +239,15 @@ function FormRegister() {
     </div>
   );
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    // Validate all fields
+  const validateStepOne = () => {
     const nimError = validateNIM(formData.nim);
     const emailError = validateEmail(formData.email);
     const phoneError = validatePhone(formData.no_telepon);
 
-    // Validasi institusi
     const institutionValidation = institutionHandlers.validateInstitution(formData, newInstitution);
     if (!institutionValidation.isValid) {
       showError(institutionValidation.message);
-      return;
+      return false;
     }
 
     if (nimError || emailError || phoneError) {
@@ -257,21 +256,46 @@ function FormRegister() {
         email: emailError,
         no_telepon: phoneError
       });
-      return;
+      return false;
+    }
+
+    if (!formData.nama || !formData.jenis_kelamin || !formData.alamat) {
+      showError('Lengkapi seluruh data terlebih dahulu');
+      return false;
     }
 
     if (!Object.values(passwordValidation).every(Boolean)) {
       showError('Password tidak memenuhi persyaratan');
-      return;
+      return false;
     }
 
     if (!startDate || !endDate) {
       showError('Tanggal mulai dan selesai harus diisi');
-      return;
+      return false;
     }
 
     if (!formData.admin_id) {
       showError('Silakan pilih admin pembimbing');
+      return false;
+    }
+
+    return true;
+  };
+
+  const handleNext = () => {
+    if (!validateStepOne()) return;
+    setStep(2);
+  };
+
+  const handleBackToForm = () => {
+    setStep(1);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (!faceDescriptor) {
+      showError('Silakan daftarkan wajah Anda terlebih dahulu');
       return;
     }
 
@@ -279,6 +303,7 @@ function FormRegister() {
       setLoading(true);
       const registerData = {
         ...formData,
+        face_descriptor: faceDescriptor,
         tanggal_mulai: startDate.toISOString().split("T")[0],
         tanggal_selesai: endDate.toISOString().split("T")[0],
       };
@@ -309,6 +334,8 @@ function FormRegister() {
 
   return (
     <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {step === 1 ? (
+        <>
       <div className="space-y-4">
         <div>
           <label className="block text-gray-700 mb-2">Nama</label>
@@ -531,13 +558,48 @@ function FormRegister() {
           Sudah ada akun?
         </Link>
         <Button
+          type="button"
+          onClick={handleNext}
+          variant="bg-black hover:bg-gray-800"
+        >
+          Selanjutnya
+        </Button>
+      </div>
+        </>
+      ) : (
+        <>
+      <div className="col-span-full">
+        <div className="border rounded-md overflow-hidden">
+          <FaceEnrollmentModal
+            inline
+            captureOnly
+            isOpen={step === 2}
+            onClose={() => {}}
+            onCapture={({ descriptor }) => {
+              setFaceDescriptor(descriptor);
+            }}
+          />
+        </div>
+      </div>
+
+      <div className="col-span-full flex justify-between items-center mt-6">
+        <button
+          type="button"
+          onClick={handleBackToForm}
+          className="text-sm text-gray-600 hover:underline"
+        >
+          Kembali
+        </button>
+        <Button
           type="submit"
           variant="bg-black hover:bg-gray-800"
-          disabled={loading}
+          disabled={loading || !faceDescriptor}
         >
           {loading ? "Mendaftar..." : "Daftar"}
         </Button>
       </div>
+        </>
+      )}
 
       <style jsx global>{`
         .react-datepicker-wrapper {
