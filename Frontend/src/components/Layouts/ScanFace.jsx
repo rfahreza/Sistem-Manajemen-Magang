@@ -8,24 +8,27 @@ import Button from "../Elements/Button/Button";
 import { useFaceScanner } from "../Fragment/FaceScanFragment/useFaceScanner";
 import FaceCameraFrame from "../Fragment/FaceScanFragment/FaceCameraFrame";
 import FaceStatusCard from "../Fragment/FaceScanFragment/FaceStatusCard";
+import LivenessChallengeCard from "../Fragment/FaceScanFragment/LivenessChallengeCard";
 import { playSound, showSuccessAlert, showErrorAlert } from "../Fragment/FaceScanFragment/faceAlerts";
+
+const LIVENESS_TIMEOUT_MS = 12000;
 
 function ScanFace() {
   const navigate = useNavigate();
   const [candidate, setCandidate] = useState(null);
   const timeoutRef = useRef(null);
 
-  // Called when a face matches a registered student
+  // Called only AFTER liveness check passes and face is matched
   const handleCandidateFound = useCallback((candidateData) => {
     setCandidate(candidateData);
   }, []);
 
-  // Auto-cancel verification prompt after 12 seconds if unattended
+  // Auto-cancel confirmation prompt after 12 seconds if unattended
   useEffect(() => {
     if (candidate) {
       timeoutRef.current = setTimeout(() => {
         handleRejectAttendance();
-      }, 12000);
+      }, LIVENESS_TIMEOUT_MS);
     }
     return () => {
       if (timeoutRef.current) {
@@ -48,9 +51,18 @@ function ScanFace() {
     startCooldown,
     resumeScanning,
     markProcessing,
+    // Liveness
+    isLivenessActive,
+    currentChallenge,
+    completedCount,
+    totalChallenges,
+    livenessStatus,
+    livenessCandidate,
+    failureReason,
+    challengeFeedback,
   } = useFaceScanner({ onCandidateFound: handleCandidateFound });
 
-  // User confirmed "Ya, Benar (Absen)"
+  // User confirmed "Ya, Benar (Absen)" — after liveness already passed
   const handleConfirmAttendance = async () => {
     if (!candidate || isProcessing) return;
 
@@ -85,7 +97,7 @@ function ScanFace() {
         deviceInfo: JSON.stringify({
           userAgent: navigator.userAgent,
           platform: navigator.platform,
-          mode: "kiosk_face_recognition_verified",
+          mode: "kiosk_face_recognition_liveness_verified",
         }),
         photo: snapshot,
       };
@@ -115,7 +127,7 @@ function ScanFace() {
     }
   };
 
-  // User clicked "Bukan Saya / Scan Ulang"
+  // User clicked "Bukan Saya / Scan Ulang" (either on confirmation or liveness)
   const handleRejectAttendance = () => {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
@@ -125,6 +137,15 @@ function ScanFace() {
   };
 
   const isLoading = isLoadingModels || isLoadingData;
+
+  // Derive camera border/corner state from liveness + candidate status
+  const livenessState = candidate
+    ? "passed"
+    : isLivenessActive
+    ? "active"
+    : livenessStatus === "failed"
+    ? "failed"
+    : "idle";
 
   return (
     <div className="h-screen bg-white relative overflow-hidden">
@@ -146,21 +167,49 @@ function ScanFace() {
                 statusMessage={statusMessage}
                 cooldown={cooldown}
                 isProcessing={isProcessing}
+                livenessState={livenessState}
               />
 
-              {/* Interactive Verification Prompt */}
-              {candidate ? (
-                <div className="w-full mb-6 p-4 bg-white text-black border border-gray rounded-xl text-center shadow-sm">
+              {/* ── Liveness Failed banner (brief flash before reset) ── */}
+              {livenessStatus === "failed" && !isLivenessActive && !candidate && (
+                <div className="w-full mb-4 px-4 py-3 bg-red-50 border border-red-300 rounded-xl text-center">
+                  <p className="text-red-700 font-semibold text-sm">
+                    ⚠️ Verifikasi liveness gagal
+                  </p>
+                  <p className="text-red-500 text-xs mt-0.5">
+                    {failureReason || "Waktu habis. Silakan hadapkan wajah ke kamera dan coba lagi."}
+                  </p>
+                </div>
+              )}
+
+              {/* ── Liveness Challenge UI ── */}
+              {isLivenessActive && !candidate && (
+                <LivenessChallengeCard
+                  candidateName={livenessCandidate?.nama}
+                  currentChallenge={currentChallenge}
+                  completedCount={completedCount}
+                  totalChallenges={totalChallenges}
+                  timeoutMs={LIVENESS_TIMEOUT_MS}
+                  challengeFeedback={challengeFeedback}
+                  onCancel={handleRejectAttendance}
+                />
+              )}
+
+              {/* ── Confirmation prompt (shown after liveness passes) ── */}
+              {candidate && !isLivenessActive && (
+                <div className="w-full mb-6 p-4 bg-white text-black border border-gray-200 rounded-xl text-center shadow-sm">
                   <div className="w-12 h-12 rounded-full bg-red-600 text-white flex items-center justify-center font-bold text-lg mx-auto mb-2 shadow-sm">
                     {candidate.studentName.charAt(0)}
                   </div>
                   <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider">
-                    Wajah Terdeteksi
+                    Wajah Terverifikasi ✓
                   </p>
                   <h3 className="text-base font-bold text-gray-900 mt-0.5">
                     {candidate.studentName}
                   </h3>
-                  <p className="text-xs text-gray-600 mb-3">NIM: {candidate.nim || "-"}</p>
+                  <p className="text-xs text-gray-600 mb-3">
+                    NIM: {candidate.nim || "-"}
+                  </p>
 
                   <p className="text-xs font-semibold text-gray-700 mb-3">
                     Apakah benar data ini sesuai dengan Anda?
@@ -181,13 +230,14 @@ function ScanFace() {
                     </WhiteButton>
                   </div>
                 </div>
-              ) : (
-                !isLoading && (
-                  <FaceStatusCard
-                    recognizedUser={recognizedUser}
-                    totalStudents={students.length}
-                  />
-                )
+              )}
+
+              {/* Status card when idle (no liveness, no confirmation) */}
+              {!isLivenessActive && !candidate && !isLoading && (
+                <FaceStatusCard
+                  recognizedUser={recognizedUser}
+                  totalStudents={students.length}
+                />
               )}
 
               {/* Navigation Actions */}
