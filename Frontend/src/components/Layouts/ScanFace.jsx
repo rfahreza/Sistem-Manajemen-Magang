@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { AlertCircle } from "lucide-react";
 import Logo from "../Elements/Logo/Logo";
 import Background from "../Elements/Items/bg";
 import WhiteButton from "../Elements/Button/WhiteButton";
@@ -8,24 +9,27 @@ import Button from "../Elements/Button/Button";
 import { useFaceScanner } from "../Fragment/FaceScanFragment/useFaceScanner";
 import FaceCameraFrame from "../Fragment/FaceScanFragment/FaceCameraFrame";
 import FaceStatusCard from "../Fragment/FaceScanFragment/FaceStatusCard";
+import LivenessChallengeCard from "../Fragment/FaceScanFragment/LivenessChallengeCard";
 import { playSound, showSuccessAlert, showErrorAlert } from "../Fragment/FaceScanFragment/faceAlerts";
+
+const LIVENESS_TIMEOUT_MS = 12000;
 
 function ScanFace() {
   const navigate = useNavigate();
   const [candidate, setCandidate] = useState(null);
   const timeoutRef = useRef(null);
 
-  // Called when a face matches a registered student
+  // Called only AFTER liveness check passes and face is matched
   const handleCandidateFound = useCallback((candidateData) => {
     setCandidate(candidateData);
   }, []);
 
-  // Auto-cancel verification prompt after 12 seconds if unattended
+  // Auto-cancel confirmation prompt after 12 seconds if unattended
   useEffect(() => {
     if (candidate) {
       timeoutRef.current = setTimeout(() => {
         handleRejectAttendance();
-      }, 12000);
+      }, LIVENESS_TIMEOUT_MS);
     }
     return () => {
       if (timeoutRef.current) {
@@ -48,9 +52,18 @@ function ScanFace() {
     startCooldown,
     resumeScanning,
     markProcessing,
+    // Liveness
+    isLivenessActive,
+    currentChallenge,
+    completedCount,
+    totalChallenges,
+    livenessStatus,
+    livenessCandidate,
+    failureReason,
+    challengeFeedback,
   } = useFaceScanner({ onCandidateFound: handleCandidateFound });
 
-  // User confirmed "Ya, Benar (Absen)"
+  // User confirmed "Ya, Benar (Absen)" — after liveness already passed
   const handleConfirmAttendance = async () => {
     if (!candidate || isProcessing) return;
 
@@ -85,7 +98,7 @@ function ScanFace() {
         deviceInfo: JSON.stringify({
           userAgent: navigator.userAgent,
           platform: navigator.platform,
-          mode: "kiosk_face_recognition_verified",
+          mode: "kiosk_face_recognition_liveness_verified",
         }),
         photo: snapshot,
       };
@@ -115,7 +128,7 @@ function ScanFace() {
     }
   };
 
-  // User clicked "Bukan Saya / Scan Ulang"
+  // User clicked "Bukan Saya / Scan Ulang" (either on confirmation or liveness)
   const handleRejectAttendance = () => {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
@@ -125,6 +138,15 @@ function ScanFace() {
   };
 
   const isLoading = isLoadingModels || isLoadingData;
+
+  // Derive camera border/corner state from liveness + candidate status
+  const livenessState = candidate
+    ? "passed"
+    : isLivenessActive
+    ? "active"
+    : livenessStatus === "failed"
+    ? "failed"
+    : "idle";
 
   return (
     <div className="h-screen bg-white relative overflow-hidden">
@@ -146,48 +168,81 @@ function ScanFace() {
                 statusMessage={statusMessage}
                 cooldown={cooldown}
                 isProcessing={isProcessing}
+                livenessState={livenessState}
               />
 
-              {/* Interactive Verification Prompt */}
-              {candidate ? (
-                <div className="w-full mb-6 p-4 bg-white text-black border border-gray rounded-xl text-center shadow-sm">
-                  <div className="w-12 h-12 rounded-full bg-red-600 text-white flex items-center justify-center font-bold text-lg mx-auto mb-2 shadow-sm">
-                    {candidate.studentName.charAt(0)}
+              {/* ── Liveness Failed banner (brief flash before reset) ── */}
+              {livenessStatus === "failed" && !isLivenessActive && !candidate && (
+                <div className="w-full mb-4 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3 text-left">
+                  <AlertCircle size={18} className="text-red-600 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-semibold text-red-700">
+                      Verifikasi Liveness Gagal
+                    </p>
+                    <p className="text-xs text-red-600 mt-0.5">
+                      {failureReason || "Waktu habis. Silakan hadapkan wajah ke kamera dan coba lagi."}
+                    </p>
                   </div>
-                  <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider">
-                    Wajah Terdeteksi
-                  </p>
-                  <h3 className="text-base font-bold text-gray-900 mt-0.5">
-                    {candidate.studentName}
-                  </h3>
-                  <p className="text-xs text-gray-600 mb-3">NIM: {candidate.nim || "-"}</p>
+                </div>
+              )}
 
-                  <p className="text-xs font-semibold text-gray-700 mb-3">
+              {/* ── Liveness Challenge UI ── */}
+              {isLivenessActive && !candidate && (
+                <LivenessChallengeCard
+                  candidateName={livenessCandidate?.nama}
+                  currentChallenge={currentChallenge}
+                  completedCount={completedCount}
+                  totalChallenges={totalChallenges}
+                  timeoutMs={LIVENESS_TIMEOUT_MS}
+                  challengeFeedback={challengeFeedback}
+                  onCancel={handleRejectAttendance}
+                />
+              )}
+
+              {/* ── Confirmation prompt (shown after liveness passes) ── */}
+              {candidate && !isLivenessActive && (
+                <div className="w-full mb-4 p-4 bg-white border border-gray-200 rounded-lg shadow-sm">
+                  <div className="flex items-center gap-3 min-w-0 mb-3">
+                    <div className="w-10 h-10 rounded-full bg-green-600 text-white flex items-center justify-center font-semibold text-sm flex-shrink-0">
+                      {candidate.studentName.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="text-left min-w-0">
+                      <h3 className="text-sm font-semibold text-gray-900 truncate">
+                        {candidate.studentName}
+                      </h3>
+                      <p className="text-xs text-gray-500">
+                        NIM: {candidate.nim || "-"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-gray-600 text-center mb-3">
                     Apakah benar data ini sesuai dengan Anda?
                   </p>
 
                   <div className="flex flex-col sm:flex-row gap-2">
                     <Button
-                      variant="w-full bg-green-600 hover:bg-green-700 text-xs font-semibold py-2"
+                      variant="w-full bg-green-600 hover:bg-green-700 text-xs font-medium"
                       onClick={handleConfirmAttendance}
                     >
                       Benar
                     </Button>
                     <WhiteButton
-                      variant="w-full text-xs font-semibold py-2"
+                      variant="w-full text-xs font-medium"
                       onClick={handleRejectAttendance}
                     >
                       Bukan Saya
                     </WhiteButton>
                   </div>
                 </div>
-              ) : (
-                !isLoading && (
-                  <FaceStatusCard
-                    recognizedUser={recognizedUser}
-                    totalStudents={students.length}
-                  />
-                )
+              )}
+
+              {/* Status card when idle (no liveness, no confirmation) */}
+              {!isLivenessActive && !candidate && !isLoading && (
+                <FaceStatusCard
+                  recognizedUser={recognizedUser}
+                  totalStudents={students.length}
+                />
               )}
 
               {/* Navigation Actions */}

@@ -29,7 +29,7 @@ export const useFaceModels = () => {
 
         if (!active) return;
         setIsLoadingModels(false);
-        setStatusMessage("Memuat data mahasiswa terdaftar...");
+        setStatusMessage("memuat data peserta magang terdaftar...");
 
         const response = await fetch("http://localhost:3000/api/absen/face-descriptors");
         const resData = await response.json();
