@@ -181,8 +181,7 @@ export const useFaceScanner = ({ onCandidateFound } = {}) => {
                   const isHeadPoseChallenge =
                     challenge?.id === "turn_left" ||
                     challenge?.id === "turn_right" ||
-                    challenge?.id === "look_up" ||
-                    challenge?.id === "look_down";
+                    challenge?.id === "look_up";
                   const maxAllowedMismatch = isHeadPoseChallenge ? 35 : 18;
 
                   mismatchFramesRef.current += 1;
