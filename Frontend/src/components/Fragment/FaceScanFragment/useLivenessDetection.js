@@ -68,18 +68,12 @@ export const CHALLENGES = [
     label: "Hadap Atas",
     description: "Angkat kepala Anda menghadap ke atas sejenak",
   },
-  {
-    id: "look_down",
-    label: "Hadap Bawah",
-    description: "Tundukkan kepala Anda menghadap ke bawah sejenak",
-  },
 ];
 
 const HEAD_POSE_RULES = {
   turn_left: { axis: "yaw", direction: 1, threshold: 0.16, feedback: "Toleh kiri terdeteksi ✓" },
   turn_right: { axis: "yaw", direction: -1, threshold: 0.16, feedback: "Toleh kanan terdeteksi ✓" },
   look_up: { axis: "pitch", direction: -1, threshold: 0.12, feedback: "Hadap atas terdeteksi ✓" },
-  look_down: { axis: "pitch", direction: 1, threshold: 0.12, feedback: "Hadap bawah terdeteksi ✓" },
 };
 
 function pickRandomChallenges(count = 2) {

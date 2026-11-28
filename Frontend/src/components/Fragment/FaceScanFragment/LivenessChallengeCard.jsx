@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Timer, ShieldCheck } from "lucide-react";
+import WhiteButton from "../../Elements/Button/WhiteButton";
 
 /**
  * LivenessChallengeCard
@@ -46,99 +46,61 @@ const LivenessChallengeCard = ({
 
   const progress = totalChallenges > 0 ? (completedCount / totalChallenges) * 100 : 0;
 
-  // Countdown colour: green → yellow → red
-  const timerColor =
+  const timerStyle =
     secondsLeft > 7
-      ? "text-green-600"
+      ? "bg-gray-50 text-gray-700 border-gray-200"
       : secondsLeft > 4
-        ? "text-amber-500"
-        : "text-red-500";
-
-  const timerRing =
-    secondsLeft > 7
-      ? "border-green-400"
-      : secondsLeft > 4
-        ? "border-amber-400"
-        : "border-red-400";
+        ? "bg-amber-50 text-amber-700 border-amber-200"
+        : "bg-red-50 text-red-700 border-red-200";
 
   return (
-    <div className="w-full mb-6 p-4 bg-white text-black border border-blue-200 rounded-xl text-center shadow-sm">
-      {/* Header row: avatar + countdown */}
-      <div className="flex items-center justify-between mb-2">
-        {/* Candidate avatar */}
-        <div className="flex items-center gap-2">
-          <div className="w-10 h-10 rounded-full bg-red-600 text-white flex items-center justify-center font-bold text-base shadow-sm flex-shrink-0">
-            {candidateName?.charAt(0) ?? "?"}
+    <div className="w-full mb-4 p-4 bg-white border border-gray-200 rounded-lg shadow-sm">
+      {/* Header row: avatar + name + countdown */}
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-full bg-red-600 text-white flex items-center justify-center font-semibold text-sm flex-shrink-0">
+            {candidateName?.charAt(0)?.toUpperCase() ?? "?"}
           </div>
-          <div className="text-left">
-            <p className="text-xs text-gray-500 font-semibold uppercase tracking-wider leading-none">
-              Verifikasi Liveness
-            </p>
-            <h3 className="text-sm font-bold text-gray-900 mt-0.5 truncate max-w-[140px]">
+          <div className="text-left min-w-0">
+            <h3 className="text-sm font-semibold text-gray-900 truncate">
               {candidateName}
             </h3>
+            <p className="text-xs text-gray-500">Verifikasi Liveness</p>
           </div>
         </div>
 
-        {/* Countdown ring */}
-        <div
-          className={`w-12 h-12 rounded-full border-4 ${timerRing} flex flex-col items-center justify-center flex-shrink-0 transition-colors duration-500`}
+        <span
+          className={`text-xs font-medium px-2.5 py-1 rounded-md border flex-shrink-0 ${timerStyle}`}
         >
-          <span className={`text-lg font-bold leading-none ${timerColor}`}>
-            {secondsLeft}
-          </span>
-          <span className="text-[9px] text-gray-400 leading-none">detik</span>
-        </div>
-      </div>
-
-      {/* Progress dots */}
-      <div className="flex items-center justify-center gap-1.5 mb-2">
-        {Array.from({ length: totalChallenges }).map((_, i) => (
-          <div
-            key={i}
-            className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${i < completedCount
-                ? "bg-green-500 scale-110"
-                : "bg-gray-300"
-              }`}
-          />
-        ))}
+          {secondsLeft} detik
+        </span>
       </div>
 
       {/* Progress bar */}
       <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden mb-3">
         <div
-          className="h-full bg-green-500 rounded-full transition-all duration-500"
+          className="h-full bg-green-600 rounded-full transition-all duration-300"
           style={{ width: `${progress}%` }}
         />
       </div>
 
       {/* Challenge instruction */}
-      <div className="bg-blue-50 border border-blue-200 rounded-lg px-3 py-3 mb-3 animate-pulse-slow">
-        <p className="text-2xl mb-1">{currentChallenge.label.split(" ")[0]}</p>
-        <p className="text-blue-700 font-bold text-sm mb-0.5">
-          {currentChallenge.label.replace(/^\S+\s/, "")}
+      <div className="bg-gray-50 border border-gray-200 rounded-lg px-4 py-3 text-center mb-3">
+        <p className="text-sm font-semibold text-gray-900">
+          {currentChallenge.label}
         </p>
-        <p className="text-blue-600 text-xs">{currentChallenge.description}</p>
+        <p className="text-xs text-gray-600 mt-1">{currentChallenge.description}</p>
         {challengeFeedback && (
-          <div className="mt-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-800 border border-blue-300">
+          <div className="mt-2 inline-block px-2.5 py-0.5 rounded-md text-xs font-medium bg-green-50 text-green-700 border border-green-200">
             {challengeFeedback}
           </div>
         )}
       </div>
 
-      {/* Steps indicator */}
-      <p className="text-xs text-gray-500 mb-3 flex items-center justify-center gap-1">
-        <ShieldCheck size={12} className="text-green-500" />
-        Langkah {completedCount + 1} dari {totalChallenges} — Anti-Spoofing Aktif
-      </p>
-
       {/* Cancel button */}
-      <button
-        onClick={onCancel}
-        className="w-full py-1.5 rounded-lg border border-gray-300 text-gray-500 text-xs font-medium hover:bg-gray-50 hover:text-gray-700 transition-colors"
-      >
+      <WhiteButton variant="w-full text-xs font-medium" onClick={onCancel}>
         Bukan Saya / Batal
-      </button>
+      </WhiteButton>
     </div>
   );
 };
