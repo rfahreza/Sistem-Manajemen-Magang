@@ -23,6 +23,7 @@ const authController = {
         tanggal_mulai,
         tanggal_selesai,
         admin_id,
+        face_descriptor,
       } = req.body;
 
       // Validasi input
@@ -43,6 +44,17 @@ const authController = {
           success: false,
           message: "Semua field harus diisi",
         });
+      }
+
+      // Validasi face descriptor (opsional, harus 128 angka jika dikirim)
+      if (face_descriptor !== undefined && face_descriptor !== null) {
+        if (!Array.isArray(face_descriptor) || face_descriptor.length !== 128) {
+          await connection.rollback();
+          return res.status(400).json({
+            success: false,
+            message: "Data wajah (descriptor) tidak valid. Harus berupa 128 nilai angka.",
+          });
+        }
       }
 
       // Hash password
@@ -66,8 +78,8 @@ const authController = {
         `INSERT INTO mahasiswa (
           user_id, admin_id, nim, nama, institusi,
           jenis_kelamin, alamat, no_telepon, tanggal_mulai, tanggal_selesai,
-          status, sisa_hari
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif', ?)`,
+          face_descriptor, status, sisa_hari
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif', ?)`,
         [
           userId,
           admin_id,
@@ -79,6 +91,7 @@ const authController = {
           no_telepon,
           tanggal_mulai,
           tanggal_selesai,
+          face_descriptor ? JSON.stringify(face_descriptor) : null,
           sisaHari,
         ]
       );
