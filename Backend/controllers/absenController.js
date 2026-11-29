@@ -5,6 +5,14 @@ const PDFDocument = require("pdfkit");
 const path = require("path");
 const fs = require("fs");
 
+/**
+ * Returns the current date string (YYYY-MM-DD) in WIB (UTC+7)
+ * so early-morning scans (00:00–06:59 WIB) are not recorded as yesterday (UTC).
+ */
+function getWibDate(now = new Date()) {
+  return new Date(now.getTime() + 7 * 60 * 60 * 1000).toISOString().split("T")[0];
+}
+
 const absenController = {
   // Get all active face descriptors for Kiosk
   getFaceDescriptors: async (req, res) => {
@@ -113,7 +121,7 @@ const absenController = {
 
       const now = new Date();
       const currentTime = now.toTimeString().split(" ")[0];
-      const currentDate = now.toISOString().split("T")[0];
+      const currentDate = getWibDate(now);
 
       const [existingAbsensi] = await connection.execute(
         "SELECT * FROM absensi WHERE mahasiswa_id = ? AND DATE(tanggal) = ?",
@@ -224,7 +232,7 @@ const absenController = {
     try {
       await connection.beginTransaction();
       const { qrData, latitude, longitude, deviceInfo } = req.body;
-  
+
       // Validate QR code
       const validationResult = qrcodeUtil.validateQRContent(qrData);
       if (!validationResult.isValid) {
@@ -235,15 +243,15 @@ const absenController = {
           message: validationResult.message,
         });
       }
-  
+
       const mahasiswa_id = validationResult.data.mahasiswa_id;
-  
+
       // Get mahasiswa data
       const [mahasiswa] = await connection.execute(
         'SELECT * FROM mahasiswa WHERE id = ? AND status = "aktif"',
         [mahasiswa_id]
       );
-  
+
       if (mahasiswa.length === 0) {
         // Tambahkan header untuk memainkan suara error
         res.setHeader('X-Play-Sound', 'error');
@@ -252,12 +260,12 @@ const absenController = {
           message: "Mahasiswa tidak ditemukan atau tidak aktif",
         });
       }
-  
+
       // Get active setting
       const [settings] = await connection.execute(
         "SELECT * FROM setting_absensi WHERE is_active = true"
       );
-  
+
       if (settings.length === 0) {
         // Tambahkan header untuk memainkan suara error
         res.setHeader('X-Play-Sound', 'error');
@@ -266,9 +274,9 @@ const absenController = {
           message: "Pengaturan absensi belum dikonfigurasi",
         });
       }
-  
+
       const setting = settings[0];
-  
+
       // Check if within radius
       const distance = geolib.getDistance(
         { latitude, longitude },
@@ -277,20 +285,20 @@ const absenController = {
           longitude: setting.longitude_pusat,
         }
       );
-  
+
       const dalamRadius = distance <= setting.radius_meter;
-  
+
       // Get current time
       const now = new Date();
       const currentTime = now.toTimeString().split(" ")[0];
       const currentDate = now.toISOString().split("T")[0];
-  
+
       // Check if already checked in today
       const [existingAbsensi] = await connection.execute(
         "SELECT * FROM absensi WHERE mahasiswa_id = ? AND DATE(tanggal) = ?",
         [mahasiswa_id, currentDate]
       );
-  
+
       if (existingAbsensi.length === 0) {
         // Determine status for new check-in
         let statusMasuk = "tepat_waktu";
@@ -300,12 +308,12 @@ const absenController = {
               new Date(`2000/01/01 ${setting.jam_masuk}`)) /
             1000 /
             60;
-  
+
           if (timeDiff > setting.batas_telat_menit) {
             statusMasuk = "telat";
           }
         }
-  
+
         // Create new attendance record for check-in
         await connection.execute(
           `INSERT INTO absensi (
@@ -325,9 +333,9 @@ const absenController = {
             deviceInfo,
           ]
         );
-  
+
         await connection.commit();
-        
+
         // Tambahkan header untuk memainkan suara sukses
         res.setHeader('X-Play-Sound', 'success');
         return res.json({
@@ -361,7 +369,7 @@ const absenController = {
             message: "Belum waktunya pulang",
           });
         }
-  
+
         // Update only waktu_keluar for check-out
         await connection.execute(
           `UPDATE absensi 
@@ -371,9 +379,9 @@ const absenController = {
            AND waktu_keluar IS NULL`,
           [existingAbsensi[0].id]
         );
-  
+
         await connection.commit();
-        
+
         // Tambahkan header untuk memainkan suara sukses
         res.setHeader('X-Play-Sound', 'success');
         return res.json({
@@ -406,7 +414,7 @@ const absenController = {
     try {
       const adminId = req.user.admin_id;
       const { startDate, endDate, status, search, page = 1, limit = 10 } = req.query;
-  
+
       let query = `
         SELECT 
           a.id,
@@ -422,42 +430,42 @@ const absenController = {
         INNER JOIN mahasiswa m ON a.mahasiswa_id = m.id
         WHERE m.admin_id = ?
       `;
-  
+
       const params = [adminId];
-  
+
       // Add date filter
       if (startDate && endDate) {
         query += " AND DATE(a.tanggal) BETWEEN ? AND ?";
         params.push(startDate, endDate);
       }
-  
+
       // Add status filter
       if (status && status !== "Semua Status") {
         query += " AND a.status_kehadiran = ?";
         params.push(status.toLowerCase());
       }
-  
+
       // Add search filter
       if (search) {
         query += " AND (m.nama LIKE ? OR m.nim LIKE ?)";
         params.push(`%${search}%`, `%${search}%`);
       }
-  
+
       // Get total count for pagination
       const [totalResult] = await db.execute(
         `SELECT COUNT(*) as total FROM (${query}) as subquery`,
         params
       );
       const total = totalResult[0].total;
-  
+
       // Add pagination
       const offset = (page - 1) * limit;
       query += " ORDER BY a.tanggal DESC, a.waktu_masuk DESC LIMIT ? OFFSET ?";
       params.push(parseInt(limit), offset);
-  
+
       // Execute final query
       const [riwayat] = await db.execute(query, params);
-  
+
       res.json({
         success: true,
         data: riwayat,
@@ -914,9 +922,8 @@ const absenController = {
 
       res.json({
         success: true,
-        message: `Izin berhasil ${
-          status === "approved" ? "disetujui" : "ditolak"
-        }`,
+        message: `Izin berhasil ${status === "approved" ? "disetujui" : "ditolak"
+          }`,
         data: updatedIzin[0],
       });
     } catch (error) {
@@ -986,18 +993,18 @@ const absenController = {
 
   exportAbsensiAdmin: async (req, res) => {
     const connection = await db.getConnection();
-    
+
     try {
       const { selectedIds } = req.body;
       const adminId = req.user.admin_id;
-  
+
       if (!selectedIds || !Array.isArray(selectedIds) || selectedIds.length === 0) {
         return res.status(400).json({
           success: false,
           message: "Pilih setidaknya satu data untuk diekspor"
         });
       }
-  
+
       const placeholders = selectedIds.map(() => "?").join(",");
       const query = `
         SELECT 
@@ -1016,23 +1023,23 @@ const absenController = {
         AND m.admin_id = ?
         ORDER BY a.tanggal DESC, m.nama ASC
       `;
-  
+
       const [data] = await connection.execute(query, [...selectedIds, adminId]);
-  
+
       if (data.length === 0) {
         return res.status(404).json({
           success: false,
           message: "Tidak ada data untuk diekspor"
         });
       }
-  
+
       // Get admin info with paraf
       const [adminInfo] = await connection.execute(
         "SELECT nama, paraf_image FROM admin WHERE id = ?",
         [adminId]
       );
       const adminName = adminInfo[0]?.nama || "Admin";
-  
+
       // Create PDF
       const doc = new PDFDocument({
         size: "A4",
@@ -1044,47 +1051,47 @@ const absenController = {
         },
         bufferPages: true
       });
-  
+
       // Set response headers
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader(
         "Content-Disposition",
         `attachment; filename=Absensi_Admin_${new Date().toISOString().split('T')[0]}.pdf`
       );
-  
+
       doc.pipe(res);
-  
+
       // Header with logos
       const createHeader = () => {
         const logoPath = path.join(__dirname, '../uploads/assets');
         const semenPadangLogo = path.join(logoPath, 'semen-padang-logo.png');
         const sigLogo = path.join(logoPath, 'sig-logo.png');
-  
+
         if (fs.existsSync(semenPadangLogo)) {
           doc.image(semenPadangLogo, 60, 40, { width: 60 });
         }
-        
+
         if (fs.existsSync(sigLogo)) {
           doc.image(sigLogo, 495, 40, { width: 60 });
         }
-  
+
         doc.font('Helvetica-Bold')
-           .fontSize(16)
-           .text('SISTEM MONITORING MAGANG', 160, 50, { align: 'center', width: 300 })
-           .fontSize(14)
-           .text('Laporan Absensi Magang', 160, 75, { align: 'center', width: 300 });
-  
+          .fontSize(16)
+          .text('SISTEM MONITORING MAGANG', 160, 50, { align: 'center', width: 300 })
+          .fontSize(14)
+          .text('Laporan Absensi Magang', 160, 75, { align: 'center', width: 300 });
+
         doc.moveTo(60, 110)
-           .lineTo(535, 110)
-           .lineWidth(0.5)
-           .strokeColor('#e0e0e0')
-           .stroke();
+          .lineTo(535, 110)
+          .lineWidth(0.5)
+          .strokeColor('#e0e0e0')
+          .stroke();
       };
-  
+
       createHeader();
-  
+
       createHeader();
-  
+
       // Metadata
       doc
         .font("Helvetica")
@@ -1095,12 +1102,12 @@ const absenController = {
         .text(`Tanggal Cetak: ${new Date().toLocaleDateString("id-ID")}`)
         .text(`Total Data: ${data.length} record`)
         .moveDown(0.5);
-  
+
       // Table dimensions
       const startX = 40;
       const colWidths = [25, 65, 85, 60, 60, 60, 50, 55, 55]; // Total = 515
       let y = doc.y + 5;
-  
+
       // Table headers
       const tableHeaders = [
         "No",
@@ -1113,17 +1120,17 @@ const absenController = {
         "Ketepatan",
         "Lokasi"
       ];
-  
+
       const drawTableHeader = (yPosition) => {
         doc.font("Helvetica-Bold").fontSize(8);
         let x = startX;
-  
+
         // Header background
         doc
           .fillColor("#f3f4f6")
           .rect(x, yPosition, colWidths.reduce((a, b) => a + b, 0), 18)
           .fill();
-  
+
         // Header text
         doc.fillColor("#444444");
         tableHeaders.forEach((header, i) => {
@@ -1134,13 +1141,13 @@ const absenController = {
           x += colWidths[i];
         });
       };
-  
+
       drawTableHeader(y);
-  
+
       // Table rows
       y += 18;
       doc.font("Helvetica").fontSize(8);
-  
+
       data.forEach((record, index) => {
         if (y > 700) {
           doc.addPage();
@@ -1149,7 +1156,7 @@ const absenController = {
           drawTableHeader(y);
           y += 18;
         }
-  
+
         // Row background
         if (index % 2 === 0) {
           doc
@@ -1157,10 +1164,10 @@ const absenController = {
             .rect(startX, y, colWidths.reduce((a, b) => a + b, 0), 18)
             .fill();
         }
-  
+
         let x = startX;
         doc.fillColor("#444444");
-  
+
         // Draw cells
         [
           (index + 1).toString(),
@@ -1179,9 +1186,9 @@ const absenController = {
               izin: { bg: "#fff3e0", text: "#fd7e14" },
               alpha: { bg: "#fee2e2", text: "#dc3545" }
             };
-            
+
             const color = statusColors[record.status_kehadiran] || { bg: "#f3f4f6", text: "#444444" };
-            
+
             doc
               .fillColor(color.bg)
               .roundedRect(x + 2, y + 2, colWidths[i] - 4, 14, 3)
@@ -1210,10 +1217,10 @@ const absenController = {
           }
           x += colWidths[i];
         });
-  
+
         y += 18;
       });
-  
+
       // Add signature section
       y += 50;
       const signatureDate = new Date().toLocaleDateString("id-ID", {
@@ -1221,25 +1228,25 @@ const absenController = {
         month: "long",
         year: "numeric"
       });
-  
+
       doc
         .font("Helvetica")
         .fontSize(10)
         .fillColor("#444444")
         .text(`Padang, ${signatureDate}`, 400, y)
         .text("Pembimbing Lapangan,", 402, y + 20);
-  
+
       y += 40;
-  
+
       // Add paraf with proper buffer handling
       if (adminInfo[0]?.paraf_image) {
         try {
           const parafImagePath = Buffer.isBuffer(adminInfo[0].paraf_image)
             ? adminInfo[0].paraf_image.toString("utf8")
             : adminInfo[0].paraf_image;
-  
+
           const parafPath = path.join(process.cwd(), parafImagePath);
-  
+
           if (fs.existsSync(parafPath)) {
             doc.image(parafPath, 405, y, {
               fit: [100, 50],
@@ -1260,26 +1267,26 @@ const absenController = {
         doc.text("(Paraf Digital)", 400, y);
         y += 30;
       }
-  
+
       // Add admin name
       doc
         .font("Helvetica")
         .fontSize(10)
         .fillColor("#444444")
         .text(adminName, 415, y + 10);
-  
+
       // Footer
       const range = doc.bufferedPageRange();
       for (let i = range.start; i < range.start + range.count; i++) {
         doc.switchToPage(i);
-        
+
         doc
           .moveTo(40, doc.page.height - 40)
           .lineTo(552, doc.page.height - 40)
           .lineWidth(0.5)
           .strokeColor("#e0e0e0")
           .stroke();
-  
+
         doc
           .fontSize(8)
           .fillColor("#666666")
@@ -1290,9 +1297,9 @@ const absenController = {
             { align: "center" }
           );
       }
-  
+
       doc.end();
-  
+
     } catch (error) {
       console.error("Export error:", error);
       if (!res.headersSent) {
@@ -1308,20 +1315,20 @@ const absenController = {
 
   exportAbsensiMahasiswa: async (req, res) => {
     const connection = await db.getConnection();
-    
+
     try {
       const { selectedIds } = req.body;
       const mahasiswaId = req.user.mahasiswa_id;
-  
+
       if (!selectedIds || !Array.isArray(selectedIds) || selectedIds.length === 0) {
         return res.status(400).json({
           success: false,
           message: "Pilih setidaknya satu data absensi untuk diekspor"
         });
       }
-  
+
       const placeholders = selectedIds.map(() => "?").join(",");
-      
+
       // Get mahasiswa and admin info
       const [userInfo] = await connection.execute(
         `SELECT 
@@ -1335,11 +1342,11 @@ const absenController = {
         WHERE m.id = ?`,
         [mahasiswaId]
       );
-  
+
       if (!userInfo[0]) {
         throw new Error("Data mahasiswa tidak ditemukan");
       }
-  
+
       // Get attendance data
       const [data] = await connection.execute(
         `SELECT
@@ -1354,56 +1361,56 @@ const absenController = {
         ORDER BY a.tanggal DESC`,
         [mahasiswaId, ...selectedIds]
       );
-  
+
       if (data.length === 0) {
         throw new Error("Tidak ada data untuk diekspor");
       }
-  
+
       // Create PDF
       const doc = new PDFDocument({
         size: "A4",
         margin: 40,
         bufferPages: true
       });
-  
+
       // Set response headers
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader(
         "Content-Disposition",
         `attachment; filename=Absensi_${userInfo[0].nim}_${new Date().toISOString().split("T")[0]}.pdf`
       );
-  
+
       doc.pipe(res);
-  
+
       // Header with logos
       const createHeader = () => {
         const logoPath = path.join(__dirname, '../uploads/assets');
         const semenPadangLogo = path.join(logoPath, 'semen-padang-logo.png');
         const sigLogo = path.join(logoPath, 'sig-logo.png');
-  
+
         if (fs.existsSync(semenPadangLogo)) {
           doc.image(semenPadangLogo, 60, 40, { width: 60 });
         }
-        
+
         if (fs.existsSync(sigLogo)) {
           doc.image(sigLogo, 495, 40, { width: 60 });
         }
-  
+
         doc.font('Helvetica-Bold')
-           .fontSize(16)
-           .text('SISTEM MONITORING MAGANG', 160, 50, { align: 'center', width: 300 })
-           .fontSize(14)
-           .text('Laporan Absensi Magang', 160, 75, { align: 'center', width: 300 });
-  
+          .fontSize(16)
+          .text('SISTEM MONITORING MAGANG', 160, 50, { align: 'center', width: 300 })
+          .fontSize(14)
+          .text('Laporan Absensi Magang', 160, 75, { align: 'center', width: 300 });
+
         doc.moveTo(60, 110)
-           .lineTo(535, 110)
-           .lineWidth(0.5)
-           .strokeColor('#e0e0e0')
-           .stroke();
+          .lineTo(535, 110)
+          .lineWidth(0.5)
+          .strokeColor('#e0e0e0')
+          .stroke();
       };
-  
+
       createHeader();
-  
+
       // Metadata
       doc
         .font("Helvetica")
@@ -1416,7 +1423,7 @@ const absenController = {
         .text(`Tanggal Cetak: ${new Date().toLocaleDateString("id-ID")}`)
         .text(`Total Data: ${data.length} record`)
         .moveDown(1.9);  // Added specific spacing before table
-  
+
       // Table configuration
       const startX = 40;
       const colWidths = {
@@ -1428,7 +1435,7 @@ const absenController = {
         ketepatan: 90,
         lokasi: 90
       };
-  
+
       // Table headers
       const headers = {
         "No": colWidths.no,
@@ -1439,25 +1446,25 @@ const absenController = {
         "Ketepatan": colWidths.ketepatan,
         "Lokasi": colWidths.lokasi
       };
-  
+
       // Calculate total width
       const totalWidth = Object.values(colWidths).reduce((a, b) => a + b, 0);
-  
+
       const drawTableHeader = (yPosition) => {
         let xPosition = startX;
-        
+
         // Header background
         doc
           .fillColor("#f3f4f6")
           .rect(xPosition, yPosition, totalWidth, 20)
           .fill();
-  
+
         // Header text
         doc
           .font("Helvetica-Bold")
           .fontSize(9)
           .fillColor("#444444");
-  
+
         Object.entries(headers).forEach(([title, width]) => {
           doc.text(title, xPosition + 2, yPosition + 5, {
             width: width - 4,
@@ -1466,18 +1473,18 @@ const absenController = {
           xPosition += width;
         });
       };
-  
+
       // Initialize table position
       let yPos = doc.y;
       drawTableHeader(yPos);
       yPos += 20;
-  
+
       // Content rows
       doc.font("Helvetica").fontSize(9);
-  
+
       data.forEach((record, index) => {
         const rowHeight = 20;
-  
+
         // Check if new page is needed
         if (yPos + rowHeight > 700) {
           doc.addPage();
@@ -1486,9 +1493,9 @@ const absenController = {
           drawTableHeader(yPos);
           yPos += 20;
         }
-  
+
         let xPos = startX;
-  
+
         // Alternate row backgrounds
         if (index % 2 === 0) {
           doc
@@ -1496,7 +1503,7 @@ const absenController = {
             .rect(xPos, yPos, totalWidth, rowHeight)
             .fill();
         }
-  
+
         // Draw cells
         // No
         doc
@@ -1506,24 +1513,24 @@ const absenController = {
             align: "center"
           });
         xPos += colWidths.no;
-  
+
         // Tanggal
         doc.text(record.tanggal, xPos + 2, yPos + 5, {
           width: colWidths.tanggal - 4,
           align: "left"
         });
         xPos += colWidths.tanggal;
-  
+
         // Status with color
         const statusColors = {
           hadir: { bg: "#e8f5e9", text: "#1a8754" },
           izin: { bg: "#fff3e0", text: "#fd7e14" },
           alpha: { bg: "#fee2e2", text: "#dc3545" }
         };
-  
+
         const statusColor = statusColors[record.status_kehadiran] || { bg: "#f3f4f6", text: "#444444" };
         const statusText = record.status_kehadiran.charAt(0).toUpperCase() + record.status_kehadiran.slice(1);
-        
+
         doc
           .fillColor(statusColor.bg)
           .roundedRect(xPos + 5, yPos + 2, colWidths.status - 10, rowHeight - 4, 3)
@@ -1534,7 +1541,7 @@ const absenController = {
             align: "center"
           });
         xPos += colWidths.status;
-  
+
         // Waktu Masuk
         doc
           .fillColor("#444444")
@@ -1543,18 +1550,18 @@ const absenController = {
             align: "center"
           });
         xPos += colWidths.waktuMasuk;
-  
+
         // Waktu Keluar
         doc.text(record.waktu_keluar || "-", xPos + 2, yPos + 5, {
           width: colWidths.waktuKeluar - 4,
           align: "center"
         });
         xPos += colWidths.waktuKeluar;
-  
+
         // Ketepatan Waktu
         const ketepatanText = record.ketepatan_waktu === "tepat_waktu" ? "Tepat Waktu" : "Telat";
         const isTepatWaktu = record.ketepatan_waktu === "tepat_waktu";
-        
+
         doc
           .fillColor(isTepatWaktu ? "#e8f5e9" : "#fee2e2")
           .roundedRect(xPos + 5, yPos + 2, colWidths.ketepatan - 10, rowHeight - 4, 3)
@@ -1565,7 +1572,7 @@ const absenController = {
             align: "center"
           });
         xPos += colWidths.ketepatan;
-  
+
         // Lokasi
         const lokasiText = record.dalam_radius ? "Dalam Radius" : "Luar Radius";
         doc
@@ -1577,10 +1584,10 @@ const absenController = {
             width: colWidths.lokasi,
             align: "center"
           });
-  
+
         yPos += rowHeight;
       });
-  
+
       // Add signature section
       yPos += 50;
       const signatureDate = new Date().toLocaleDateString("id-ID", {
@@ -1588,25 +1595,25 @@ const absenController = {
         month: "long",
         year: "numeric"
       });
-  
+
       doc
         .font("Helvetica")
         .fontSize(10)
         .fillColor("#444444")
         .text(`Padang, ${signatureDate}`, 400, yPos)
         .text("Pembimbing Lapangan,", 402, yPos + 20);
-  
+
       yPos += 40;
-  
+
       // Add paraf with proper buffer handling
       if (userInfo[0].paraf_image) {
         try {
           const parafImagePath = Buffer.isBuffer(userInfo[0].paraf_image)
             ? userInfo[0].paraf_image.toString("utf8")
             : userInfo[0].paraf_image;
-  
+
           const parafPath = path.join(process.cwd(), parafImagePath);
-  
+
           if (fs.existsSync(parafPath)) {
             doc.image(parafPath, 405, yPos, {
               fit: [100, 50],
@@ -1627,26 +1634,26 @@ const absenController = {
         doc.text("(Paraf Digital)", 400, yPos);
         yPos += 30;
       }
-  
+
       // Add admin name
       doc
         .font("Helvetica")
         .fontSize(10)
         .fillColor("#444444")
         .text(userInfo[0].admin_nama, 415, yPos + 10);
-  
+
       // Add footer
       const range = doc.bufferedPageRange();
       for (let i = range.start; i < range.start + range.count; i++) {
         doc.switchToPage(i);
-  
+
         doc
           .moveTo(40, doc.page.height - 50)
           .lineTo(552, doc.page.height - 50)
           .lineWidth(0.5)
           .strokeColor("#e0e0e0")
           .stroke();
-  
+
         doc
           .fontSize(8)
           .fillColor("#666666")
@@ -1657,7 +1664,7 @@ const absenController = {
             { align: "center" }
           );
       }
-  
+
       doc.end();
     } catch (error) {
       console.error("Export error:", error);
