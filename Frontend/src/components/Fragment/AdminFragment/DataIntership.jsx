@@ -53,7 +53,7 @@ function DataInternship() {
         setTotalPages(Math.ceil(response.data.total / itemsPerPage));
       }
     } catch (err) {
-      setError(err.response?.data?.message || "Gagal memuat data mahasiswa");
+      setError(err.response?.data?.message || "Gagal memuat data peserta magang");
     } finally {
       setLoading(false);
     }
@@ -100,7 +100,7 @@ function DataInternship() {
         <div className="flex items-center justify-center min-h-[400px]">
           <div className="flex flex-col items-center gap-4">
             <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
-            <p className="text-gray-600">Memuat data mahasiswa...</p>
+            <p className="text-gray-600">memuat data peserta magang...</p>
           </div>
         </div>
       </div>
@@ -220,13 +220,12 @@ function DataInternship() {
                     </td>
                     <td className="px-6 py-4">
                       <span
-                        className={`px-3 py-1 rounded-full text-sm font-medium ${
-                          mahasiswa.status === "aktif"
+                        className={`px-3 py-1 rounded-full text-sm font-medium ${mahasiswa.status === "aktif"
                             ? "bg-green-100 text-green-800"
                             : mahasiswa.status === "selesai"
-                            ? "bg-blue-100 text-blue-800"
-                            : "bg-red-100 text-red-800"
-                        }`}
+                              ? "bg-blue-100 text-blue-800"
+                              : "bg-red-100 text-red-800"
+                          }`}
                       >
                         {mahasiswa.status.charAt(0).toUpperCase() +
                           mahasiswa.status.slice(1)}
@@ -277,11 +276,10 @@ function DataInternship() {
                 <button
                   key={index + 1}
                   onClick={() => setCurrentPage(index + 1)}
-                  className={`px-4 py-2 border rounded-lg transition-colors ${
-                    currentPage === index + 1
+                  className={`px-4 py-2 border rounded-lg transition-colors ${currentPage === index + 1
                       ? "bg-blue-50 text-blue-600 border-blue-200"
                       : "text-gray-600 hover:bg-gray-50"
-                  }`}
+                    }`}
                 >
                   {index + 1}
                 </button>
