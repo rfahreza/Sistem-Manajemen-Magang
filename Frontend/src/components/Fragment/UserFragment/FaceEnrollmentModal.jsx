@@ -324,12 +324,11 @@ const FaceEnrollmentModal = ({ isOpen = true, onClose, onSuccess, captureOnly = 
 
   const cameraFrame = (
     <div
-      className={`relative ${inline ? "w-64 h-64" : "w-80 h-80"
-        } shrink-0 rounded-lg overflow-hidden bg-gray-900 border-2 shadow-inner flex items-center justify-center transition-all duration-300 border-gray-200`}
+      className="relative w-64 h-64 shrink-0 rounded-lg overflow-hidden bg-gray-900 border-2 shadow-inner flex items-center justify-center transition-all duration-300 border-gray-200"
     >
       {modelLoading ? (
         <div className="flex flex-col items-center text-white space-y-3">
-          <RefreshCw size={32} className="animate-spin text-red-500" />
+          <RefreshCw size={32} className={`animate-spin ${inline ? "text-red-500" : "text-blue-500"}`} />
           <span className="text-sm font-medium">Memuat model AI...</span>
         </div>
       ) : previewSnapshot ? (
@@ -348,8 +347,7 @@ const FaceEnrollmentModal = ({ isOpen = true, onClose, onSuccess, captureOnly = 
           />
           {/* Face Oval Guide */}
           <div
-                className={`absolute ${inline ? "w-40 h-52" : "w-52 h-64"
-                  } border-2 border-dashed rounded-full pointer-events-none transition-colors duration-300 ${faceDetected
+            className={`absolute w-40 h-52 border-2 border-dashed rounded-full pointer-events-none transition-colors duration-300 ${faceDetected
                     ? "border-green-400 shadow-[0_0_20px_rgba(74,222,128,0.4)]"
                 : "border-white/60"
               }`}
@@ -362,7 +360,7 @@ const FaceEnrollmentModal = ({ isOpen = true, onClose, onSuccess, captureOnly = 
         <div className="absolute top-3 inset-x-3 flex justify-center">
           <div
             className={`px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 backdrop-blur-md shadow-sm ${samplingProgress
-              ? "bg-black/80 text-white"
+              ? (inline ? "bg-black/80 text-white" : "bg-blue-600 text-white")
               : faceDetected
                 ? "bg-green-500/90 text-white"
                 : "bg-black/60 text-gray-200"
@@ -456,36 +454,37 @@ const FaceEnrollmentModal = ({ isOpen = true, onClose, onSuccess, captureOnly = 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-lg shadow-xl max-w-lg w-full overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
+      <div className="bg-white rounded-xl shadow-lg max-w-md w-full overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
           <div>
-            <h3 className="text-lg font-bold text-gray-800">
-              Pendaftaran Wajah (Face Recognition)
+            <h3 className="text-lg font-medium text-gray-800">
+              Pendaftaran Wajah
             </h3>
-            <p className="text-xs text-gray-500">
-              Wajah ini akan digunakan untuk absensi di scanner kantor.
+            <p className="text-xs text-gray-500 mt-0.5">
+              Wajah ini digunakan untuk verifikasi absensi di scanner kantor.
             </p>
           </div>
           <button
+            type="button"
             onClick={handleClose}
-            className="p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition"
+            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
         {/* Video / Snapshot Area */}
-        <div className="p-6 flex flex-col items-center">
+        <div className="p-6 flex flex-col items-center space-y-4">
           {cameraFrame}
 
           {/* Guide Tips */}
-          <div className="mt-4 text-xs text-gray-500 text-center max-w-sm space-y-1">
-            <p>• Kamera akan merekam 5 sampel otomatis untuk akurasi maksimal.</p>
-            <p>• Lepaskan masker atau kacamata gelap saat memindai.</p>
-            <p>• Pastikan ruangan memiliki pencahayaan yang cukup.</p>
-          </div>
+          <ul className="w-full text-xs text-gray-600 space-y-1 bg-gray-50 border border-gray-200 rounded-lg p-3">
+            <li>• Kamera akan merekam 5 sampel otomatis untuk akurasi maksimal.</li>
+            <li>• Lepaskan masker atau kacamata gelap saat memindai.</li>
+            <li>• Pastikan ruangan memiliki pencahayaan yang cukup.</li>
+          </ul>
         </div>
 
         {/* Footer Actions */}
@@ -493,7 +492,7 @@ const FaceEnrollmentModal = ({ isOpen = true, onClose, onSuccess, captureOnly = 
           <button
             type="button"
             onClick={handleClose}
-            className="px-4 py-2 text-sm font-medium text-gray-600 hover:text-gray-800 transition"
+            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition"
           >
             Batal
           </button>
@@ -504,7 +503,7 @@ const FaceEnrollmentModal = ({ isOpen = true, onClose, onSuccess, captureOnly = 
                 type="button"
                 onClick={handleRetake}
                 disabled={isSaving}
-                className="px-4 py-2 text-sm font-medium text-black bg-white border border-black rounded-md hover:bg-gray-100 transition duration-300 flex items-center gap-1.5"
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition flex items-center gap-1.5"
               >
                 <RefreshCw size={16} /> Ambil Ulang
               </button>
@@ -512,7 +511,7 @@ const FaceEnrollmentModal = ({ isOpen = true, onClose, onSuccess, captureOnly = 
                 type="button"
                 onClick={handleSaveToBackend}
                 disabled={isSaving}
-                className="px-5 py-2 text-sm font-medium text-white bg-black hover:bg-gray-800 rounded-md transition duration-300 flex items-center gap-1.5"
+                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition flex items-center gap-1.5"
               >
                 {isSaving ? (
                   <>
@@ -530,9 +529,9 @@ const FaceEnrollmentModal = ({ isOpen = true, onClose, onSuccess, captureOnly = 
               type="button"
               onClick={handleCapture}
               disabled={modelLoading || !faceDetected || isSaving || samplingProgress}
-                className={`px-5 py-2 text-sm font-medium text-white rounded-md transition duration-300 flex items-center gap-1.5 ${
+              className={`px-4 py-2 text-sm font-medium text-white rounded-lg transition flex items-center gap-1.5 ${
                 faceDetected && !modelLoading && !samplingProgress
-                  ? "bg-black hover:bg-gray-800"
+                  ? "bg-blue-600 hover:bg-blue-700 focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
                   : "bg-gray-300 cursor-not-allowed"
               }`}
             >
