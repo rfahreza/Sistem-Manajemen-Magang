@@ -4,6 +4,9 @@ const absenController = require("../controllers/absenController");
 const auth = require("../middleware/auth");
 const validation = require("../middleware/validation");
 
+// Public attendance method config (QR / Face flags)
+router.get("/config", absenController.getAttendanceConfig);
+
 // Face Recognition scan & descriptors
 router.get("/face-descriptors", absenController.getFaceDescriptors);
 router.post("/scan-face", absenController.scanFace);

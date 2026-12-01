@@ -4,10 +4,12 @@ import { HiOutlineMail } from "react-icons/hi";
 import { LuLockKeyhole } from "react-icons/lu";
 import { HiEye, HiEyeOff } from "react-icons/hi";
 import { useAuth } from "../Context/UserContext";
+import { useAttendanceConfig } from "../../hooks/useAttendanceConfig";
 
 const FormLogin = () => {
   const navigate = useNavigate();
   const { login } = useAuth();
+  const { qrEnabled, faceEnabled } = useAttendanceConfig();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -103,19 +105,23 @@ const FormLogin = () => {
             {loading ? "Masuk..." : "Masuk"}
           </button>
 
-          <Link
-            to="/scan-face"
-            className="w-full bg-white text-black border border-black py-2 px-4 rounded-md hover:bg-gray-100 transition duration-300 text-center"
-          >
-            Scan Wajah
-          </Link>
+          {faceEnabled && (
+            <Link
+              to="/scan-face"
+              className="w-full bg-white text-black border border-black py-2 px-4 rounded-md hover:bg-gray-100 transition duration-300 text-center"
+            >
+              Scan Wajah
+            </Link>
+          )}
 
-          <Link
-            to="/scan"
-            className="w-full bg-white text-black border border-black py-2 px-4 rounded-md hover:bg-gray-100 transition duration-300 text-center"
-          >
-            Scan QR Code
-          </Link>
+          {qrEnabled && (
+            <Link
+              to="/scan"
+              className="w-full bg-white text-black border border-black py-2 px-4 rounded-md hover:bg-gray-100 transition duration-300 text-center"
+            >
+              Scan QR Code
+            </Link>
+          )}
         </div>
 
         <div className="text-center">

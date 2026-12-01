@@ -6,10 +6,18 @@ import { CircularProgress } from "@mui/material";
 import Swal from "sweetalert2";
 import Background from "../Elements/Items/bg";
 import Logo from "../Elements/Logo/Logo";
+import { useAttendanceConfig } from "../../hooks/useAttendanceConfig";
 
 function ScanQr() {
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
+  const { qrEnabled, faceEnabled, loaded } = useAttendanceConfig();
+
+  useEffect(() => {
+    if (loaded && !qrEnabled) {
+      navigate(faceEnabled ? "/scan-face" : "/", { replace: true });
+    }
+  }, [loaded, qrEnabled, faceEnabled, navigate]);
 
   const playSound = (type) => {
     const audioContext = new (window.AudioContext || window.webkitAudioContext)();

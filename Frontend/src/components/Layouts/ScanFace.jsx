@@ -11,11 +11,19 @@ import FaceCameraFrame from "../Fragment/FaceScanFragment/FaceCameraFrame";
 import FaceStatusCard from "../Fragment/FaceScanFragment/FaceStatusCard";
 import LivenessChallengeCard from "../Fragment/FaceScanFragment/LivenessChallengeCard";
 import { playSound, showSuccessAlert, showErrorAlert } from "../Fragment/FaceScanFragment/faceAlerts";
+import { useAttendanceConfig } from "../../hooks/useAttendanceConfig";
 
 const LIVENESS_TIMEOUT_MS = 12000;
 
 function ScanFace() {
   const navigate = useNavigate();
+  const { qrEnabled, faceEnabled, loaded } = useAttendanceConfig();
+
+  useEffect(() => {
+    if (loaded && !faceEnabled) {
+      navigate(qrEnabled ? "/scan" : "/", { replace: true });
+    }
+  }, [loaded, faceEnabled, qrEnabled, navigate]);
   const [candidate, setCandidate] = useState(null);
   const timeoutRef = useRef(null);
 

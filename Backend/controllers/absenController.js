@@ -13,9 +13,34 @@ function getWibDate(now = new Date()) {
   return new Date(now.getTime() + 7 * 60 * 60 * 1000).toISOString().split("T")[0];
 }
 
+/**
+ * Checks whether an attendance method feature flag is enabled (defaults to true unless set to "false").
+ */
+function isEnvEnabled(envKey) {
+  return String(process.env[envKey] ?? "").trim().toLowerCase() !== "false";
+}
+
 const absenController = {
+  // Public config for enabled attendance methods (QR_ENABLED / FACE_ENABLED)
+  getAttendanceConfig: async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    return res.json({
+      success: true,
+      data: {
+        qrEnabled: isEnvEnabled("QR_ENABLED"),
+        faceEnabled: isEnvEnabled("FACE_ENABLED"),
+      },
+    });
+  },
+
   // Get all active face descriptors for Kiosk
   getFaceDescriptors: async (req, res) => {
+    if (!isEnvEnabled("FACE_ENABLED")) {
+      return res.status(503).json({
+        success: false,
+        message: "Face recognition sedang dinonaktifkan.",
+      });
+    }
     try {
       const [rows] = await db.execute(
         "SELECT id AS mahasiswa_id, nama, nim, face_descriptor FROM mahasiswa WHERE status = 'aktif' AND face_descriptor IS NOT NULL"
@@ -50,6 +75,13 @@ const absenController = {
 
   // Scan face attendance for Kiosk
   scanFace: async (req, res) => {
+    if (!isEnvEnabled("FACE_ENABLED")) {
+      res.setHeader('X-Play-Sound', 'error');
+      return res.status(503).json({
+        success: false,
+        message: "Face recognition sedang dinonaktifkan.",
+      });
+    }
     const connection = await db.getConnection();
     try {
       await connection.beginTransaction();
@@ -228,6 +260,13 @@ const absenController = {
   },
 
   scanQR: async (req, res) => {
+    if (!isEnvEnabled("QR_ENABLED")) {
+      res.setHeader('X-Play-Sound', 'error');
+      return res.status(503).json({
+        success: false,
+        message: "QR scan sedang dinonaktifkan.",
+      });
+    }
     const connection = await db.getConnection();
     try {
       await connection.beginTransaction();
