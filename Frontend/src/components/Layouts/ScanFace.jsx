@@ -255,6 +255,14 @@ function ScanFace() {
 
               {/* Navigation Actions */}
               <div className="flex flex-col gap-3 w-full">
+                {!isLivenessActive && !candidate && !isLoading && (cooldown || recognizedUser) && (
+                  <WhiteButton
+                    variant="w-full text-sm font-medium"
+                    onClick={handleRejectAttendance}
+                  >
+                    Scan Lagi
+                  </WhiteButton>
+                )}
                 <Button
                   variant="w-full bg-red-600 hover:bg-red-700 text-sm font-medium"
                   onClick={() => navigate("/")}

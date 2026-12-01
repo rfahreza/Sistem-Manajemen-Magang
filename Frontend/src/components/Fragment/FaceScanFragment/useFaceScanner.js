@@ -37,6 +37,7 @@ export const useFaceScanner = ({ onCandidateFound } = {}) => {
 
   const isProcessingRef = useRef(false);
   const cooldownRef = useRef(false);
+  const cooldownTimeoutRef = useRef(null);
   const isVerifyingRef = useRef(false); // true while liveness or confirmation is active
 
   const livenessCandidateRef = useRef(null); // mirror of livenessCandidate for rAF loop
@@ -281,26 +282,38 @@ export const useFaceScanner = ({ onCandidateFound } = {}) => {
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      if (cooldownTimeoutRef.current) {
+        clearTimeout(cooldownTimeoutRef.current);
+      }
       stopDetectionLoop();
       stopCamera();
     };
   }, [stopDetectionLoop, stopCamera]);
 
-  // ── Resume scanning (after cancel / rejection) ─────────────────────────────
+  // ── Resume scanning (after cancel / rejection / manual "Scan Lagi") ────────
   const resumeScanning = useCallback(() => {
+    if (cooldownTimeoutRef.current) {
+      clearTimeout(cooldownTimeoutRef.current);
+      cooldownTimeoutRef.current = null;
+    }
     resetLiveness();
     mismatchFramesRef.current = 0;
     lostFaceFramesRef.current = 0;
     isVerifyingRef.current = false;
     livenessCandidateRef.current = null;
+    updateProcessing(false);
+    updateCooldown(false);
     setLivenessCandidate(null);
     setRecognizedUser(null);
     clearCanvas(canvasRef.current);
-  }, [resetLiveness]);
+  }, [resetLiveness, updateProcessing, updateCooldown]);
 
   // ── Cooldown after successful attendance ───────────────────────────────────
   const startCooldown = useCallback(
     (durationMs = 3500) => {
+      if (cooldownTimeoutRef.current) {
+        clearTimeout(cooldownTimeoutRef.current);
+      }
       resetLiveness();
       mismatchFramesRef.current = 0;
       lostFaceFramesRef.current = 0;
@@ -309,7 +322,8 @@ export const useFaceScanner = ({ onCandidateFound } = {}) => {
       updateProcessing(false);
       updateCooldown(true);
 
-      setTimeout(() => {
+      cooldownTimeoutRef.current = setTimeout(() => {
+        cooldownTimeoutRef.current = null;
         updateCooldown(false);
         setLivenessCandidate(null);
         setRecognizedUser(null);
