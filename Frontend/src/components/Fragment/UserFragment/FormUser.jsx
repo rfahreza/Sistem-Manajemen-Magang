@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { Camera, Eye, EyeOff, Lock, Check, X } from "lucide-react";
+import { Camera, Eye, EyeOff, Lock, Check, X, ScanFace } from "lucide-react";
 import { useAuth } from "../../Context/UserContext";
 import FaceEnrollmentModal from "./FaceEnrollmentModal";
-import { ScanFace } from "lucide-react";
 
 const FormUser = () => {
   const { user, updateProfile, updatePassword, refreshProfile } = useAuth();
@@ -207,30 +206,6 @@ const FormUser = () => {
                 <p className="mt-2 text-xs text-center text-gray-500">
                   Format: JPG, JPEG, PNG<br />Maks. 2MB
                 </p>
-                {/* Face Registration Card */}
-                <div className="mt-4 p-3 bg-blue-50 border border-blue-100 rounded-xl text-center">
-                  <div className="text-xs font-semibold text-gray-700 mb-1 flex items-center justify-center gap-1.5">
-                    <ScanFace size={15} className="text-blue-600" /> Absensi Wajah
-                  </div>
-                  <div className="mb-2">
-                    {user?.is_face_registered ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                        ✓ Terdaftar
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
-                        ! Belum Terdaftar
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowFaceModal(true)}
-                    className="w-full py-1.5 px-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition"
-                  >
-                    {user?.is_face_registered ? "Perbarui Wajah" : "Daftarkan Wajah"}
-                  </button>
-                </div>
               </div>
 
               {/* Profile Form */}
@@ -434,7 +409,40 @@ const FormUser = () => {
         </div>
 
         {/* Right Side - Status */}
-        <div className="col-span-1">
+        <div className="col-span-1 flex flex-col gap-6">
+          <div className="bg-white rounded-xl shadow-sm order-1">
+            <div className="p-4 md:p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <ScanFace className="w-5 h-5 text-gray-500" />
+                <h2 className="text-lg font-medium">Absensi Wajah</h2>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <span className="text-sm text-gray-500">Status</span>
+                  <p
+                    className={`font-medium mt-1 ${
+                      user?.is_face_registered ? "text-green-600" : "text-amber-600"
+                    }`}
+                  >
+                    {user?.is_face_registered ? "Terdaftar" : "Belum Terdaftar"}
+                  </p>
+                </div>
+
+                <p className="text-xs text-gray-500">
+                  Data wajah digunakan untuk verifikasi absensi di scanner kantor.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => setShowFaceModal(true)}
+                  className="w-full px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                >
+                  {user?.is_face_registered ? "Perbarui Wajah" : "Daftarkan Wajah"}
+                </button>
+              </div>
+            </div>
+          </div>
           <div className="bg-white rounded-xl shadow-sm">
             <div className="p-4 md:p-6">
               <h2 className="text-lg font-medium mb-4">Status Magang</h2>
