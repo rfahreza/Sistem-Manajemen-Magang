@@ -50,6 +50,7 @@ function FormRegister() {
   const [passwordValidation, setPasswordValidation] = useState({
     minLength: false,
     hasUpperCase: false,
+    hasLowerCase: false,
     hasNumber: false,
     matches: true
   });
@@ -150,6 +151,7 @@ function FormRegister() {
     return {
       minLength: password.length >= 8,
       hasUpperCase: /[A-Z]/.test(password),
+      hasLowerCase: /[a-z]/.test(password),
       hasNumber: /[0-9]/.test(password),
       matches: password === formData.konfirmasiPassword
     };
@@ -324,7 +326,8 @@ function FormRegister() {
         navigate("/login");
       }
     } catch (err) {
-      showError(err.response?.data?.message || 'Gagal melakukan registrasi');
+      const validationMsg = err.response?.data?.errors?.[0]?.msg;
+      showError(err.response?.data?.message || validationMsg || 'Gagal melakukan registrasi');
     } finally {
       setLoading(false);
     }
@@ -519,6 +522,10 @@ function FormRegister() {
               text="Minimal satu huruf besar (A-Z)"
             />
             <PasswordRequirement 
+              isValid={passwordValidation.hasLowerCase}
+              text="Minimal satu huruf kecil (a-z)"
+            />
+            <PasswordRequirement 
               isValid={passwordValidation.hasNumber}
               text="Minimal satu angka (0-9)"
             />
@@ -569,34 +576,32 @@ function FormRegister() {
       ) : (
         <>
       <div className="col-span-full">
-        <div className="border rounded-md overflow-hidden">
-          <FaceEnrollmentModal
-            inline
-            captureOnly
-            isOpen={step === 2}
-            onClose={() => {}}
-            onCapture={({ descriptor }) => {
-              setFaceDescriptor(descriptor);
-            }}
-          />
-        </div>
+        <FaceEnrollmentModal
+          inline
+          captureOnly
+          isOpen={step === 2}
+          onClose={() => {}}
+          onCapture={({ descriptor }) => {
+            setFaceDescriptor(descriptor);
+          }}
+        />
       </div>
 
-      <div className="col-span-full flex justify-between items-center mt-6">
+      <div className="col-span-full flex justify-between items-center mt-6 pt-4 border-t border-gray-200">
         <button
           type="button"
           onClick={handleBackToForm}
-          className="text-sm text-gray-600 hover:underline"
+          className="text-sm text-gray-600 hover:text-black hover:underline"
         >
           Kembali
         </button>
-        <Button
+        <button
           type="submit"
-          variant="bg-black hover:bg-gray-800"
           disabled={loading || !faceDescriptor}
+          className="px-4 py-2 bg-black text-white rounded-md hover:bg-gray-800 transition duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? "Mendaftar..." : "Daftar"}
-        </Button>
+        </button>
       </div>
         </>
       )}
